@@ -1,0 +1,36 @@
+{
+  "name": "@nethangabrielb/pi-orchestrate",
+  "version": "0.1.0",
+  "description": "Plan with one Pi model and delegate edits and verification to another.",
+  "license": "MIT",
+  "author": "nethangabrielb",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nethangabrielb/pi-orchestrate.git"
+  },
+  "keywords": ["pi-package", "pi-extension", "orchestration"],
+  "type": "module",
+  "files": ["src/orchestrate.ts", "CHANGELOG.md"],
+  "pi": { "extensions": ["./src/orchestrate.ts"] },
+  "publishConfig": { "access": "public" },
+  "engines": { "node": ">=22.19.0" },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/package.test.mjs",
+    "check": "npm run typecheck && npm test"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-ai": "*",
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*",
+    "typebox": "*"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-ai": "1.10.0",
+    "@earendil-works/pi-coding-agent": "1.10.0",
+    "@earendil-works/pi-tui": "1.10.0",
+    "@types/node": "^24.0.0",
+    "typebox": "1.3.27",
+    "typescript": "5.9.3"
+  }
+}
