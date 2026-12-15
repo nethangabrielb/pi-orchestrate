@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- Clarify the npm and Pi Gallery description to highlight live progress and Git diff review. No runtime changes.
+
 ## 0.1.1
 
 - Follow setup, delegation, verification, and review in an illustrated terminal walkthrough.
