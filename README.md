@@ -3,6 +3,7 @@
 **Plan with one model. Delegate edits and tests to another.**
 
 [![npm version](https://img.shields.io/npm/v/%40nethangabrielb%2Fpi-orchestrate?color=cb3837&logo=npm)](https://www.npmjs.com/package/@nethangabrielb/pi-orchestrate)
+[![Pi Gallery](https://img.shields.io/badge/Pi-Gallery-6554c0)](https://pi.dev/packages/@nethangabrielb/pi-orchestrate)
 [![Package checks](https://github.com/nethangabrielb/pi-orchestrate/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/nethangabrielb/pi-orchestrate/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/nethangabrielb/pi-orchestrate/blob/main/LICENSE)
 
@@ -13,6 +14,10 @@ pi install npm:@nethangabrielb/pi-orchestrate
 ```
 
 [Quick start](#quick-start) · [Example task](#example-task) · [Commands](#commands) · [How it works](#how-it-works) · [Troubleshooting](#troubleshooting)
+
+![Illustrated terminal walkthrough: configure two models, activate Orchestrate, delegate a date validation fix, run tests, and review the result.](https://raw.githubusercontent.com/nethangabrielb/pi-orchestrate/main/assets/walkthrough.gif)
+
+*Illustrated example with fictional models and test results. [Read the task brief](#example-task) or [view a still image](https://raw.githubusercontent.com/nethangabrielb/pi-orchestrate/main/assets/preview.png).*
 
 ## Quick start
 

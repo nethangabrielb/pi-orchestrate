@@ -1,6 +1,6 @@
 {
   "name": "@nethangabrielb/pi-orchestrate",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Plan with one Pi model and delegate edits and verification to another.",
   "license": "MIT",
   "author": "nethangabrielb",
@@ -8,12 +8,28 @@
     "type": "git",
     "url": "git+https://github.com/nethangabrielb/pi-orchestrate.git"
   },
-  "keywords": ["pi-package", "pi-extension", "orchestration"],
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "orchestration"
+  ],
   "type": "module",
-  "files": ["src/orchestrate.ts", "CHANGELOG.md"],
-  "pi": { "extensions": ["./src/orchestrate.ts"] },
-  "publishConfig": { "access": "public" },
-  "engines": { "node": ">=22.19.0" },
+  "files": [
+    "src/orchestrate.ts",
+    "CHANGELOG.md"
+  ],
+  "pi": {
+    "extensions": [
+      "./src/orchestrate.ts"
+    ],
+    "image": "https://raw.githubusercontent.com/nethangabrielb/pi-orchestrate/main/assets/preview.png"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "node --test test/package.test.mjs",

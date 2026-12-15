@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.1
+
+- Follow setup, delegation, verification, and review in an illustrated terminal walkthrough.
+- Find the extension through a Pi Gallery badge and preview image.
+- Expand the quick start, configuration guide, example task, and troubleshooting reference.
+
+No changes to extension behavior or saved preferences.
+
 ## 0.1.0
 
 - Configure separate orchestrator and executor models and thinking levels with `/orchestrate`.
