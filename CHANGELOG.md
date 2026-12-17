@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+- Update the npm description and keywords to make multi-model delegation easier to find.
+- Explain when to use Pi Orchestrate instead of parallel workers. No runtime or configuration changes.
+
 ## 0.2.0
 
 - Preserve Codemode when already enabled, encourage it for multi-step work in both roles and block overlapping executor calls within a session.

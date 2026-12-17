@@ -1,13 +1,15 @@
-# pi-orchestrate
+# Pi Orchestrate
 
-**Plan with one model. Delegate edits and tests to another.**
+**Premium reasoning. Economical execution.**
 
 [![npm version](https://img.shields.io/npm/v/%40nethangabrielb%2Fpi-orchestrate?color=cb3837&logo=npm)](https://www.npmjs.com/package/@nethangabrielb/pi-orchestrate)
 [![Pi Gallery](https://img.shields.io/badge/Pi-Gallery-6554c0)](https://pi.dev/packages/@nethangabrielb/pi-orchestrate)
 [![Package checks](https://github.com/nethangabrielb/pi-orchestrate/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/nethangabrielb/pi-orchestrate/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/nethangabrielb/pi-orchestrate/blob/main/LICENSE)
 
-Tell [Pi](https://pi.dev/) what you want to accomplish. Your orchestrator investigates the project, prepares the approach and reviews the result. A second model handles the edits and checks. You keep control of consequential decisions.
+Use your strongest model to understand the problem and review the solution. Delegate edits and tests to a lower-cost model without switching models or copying context between chats.
+
+Select **Orchestrate** in [Pi](https://pi.dev/) and describe the outcome you want. The orchestrator inspects your project, asks you about consequential decisions and prepares a focused assignment. The executor reports what changed and which checks ran. Back in your session, the orchestrator reviews the evidence against your original request.
 
 ```sh
 pi install npm:@nethangabrielb/pi-orchestrate
@@ -17,6 +19,17 @@ pi install npm:@nethangabrielb/pi-orchestrate
 
 https://github.com/user-attachments/assets/13efcf06-3691-4f53-819e-fa0dd17de373
 
+## Pi Orchestrate or parallel workers?
+
+Choose **Pi Orchestrate** when you want one model to guide a change from investigation through review. Choose **parallel workers** when you have independent tasks that can run at the same time.
+
+| | Pi Orchestrate | Typical parallel worker setup |
+| --- | --- | --- |
+| What you configure | An orchestrator and an executor, each with its own model and thinking level | Worker roles, tools and models for different tasks |
+| How work runs | One prepared assignment at a time in your working directory | Multiple workers can investigate or implement separate tasks concurrently |
+| How results come back | The orchestrator reviews the executor’s report, checks and Git diff before deciding what comes next | The parent gathers results from workers and reconciles their findings or changes |
+
+Both models consume usage. Whether the pairing saves money depends on your providers, the task and how many corrections it needs.
 
 ## Quick start
 
