@@ -1,6 +1,6 @@
 {
   "name": "@nethangabrielb/pi-orchestrate",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Plan with one Pi model and delegate edits and tests to another. Watch progress and review the Git diff in your session.",
   "license": "MIT",
   "author": "nethangabrielb",

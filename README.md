@@ -7,7 +7,7 @@
 [![Package checks](https://github.com/nethangabrielb/pi-orchestrate/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/nethangabrielb/pi-orchestrate/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/nethangabrielb/pi-orchestrate/blob/main/LICENSE)
 
-Keep the design discussion in your [Pi](https://pi.dev/) session while a second Pi process handles implementation. Watch its progress, then review the result without scrolling through every shell command and test log.
+Tell [Pi](https://pi.dev/) what you want to accomplish. Your orchestrator investigates the project, prepares the approach and reviews the result. A second model handles the edits and checks. You keep control of consequential decisions.
 
 ```sh
 pi install npm:@nethangabrielb/pi-orchestrate
@@ -54,7 +54,7 @@ Start Pi or run `/reload` in an open session. Enter `/orchestrate` to open the c
 
 | Role | What it does | What to prioritize |
 | --- | --- | --- |
-| **Orchestrator** | Discusses the task, decides what to delegate, and reviews the result | Reasoning and review quality |
+| **Orchestrator** | Investigates the project, prepares assignments and reviews changes against your goal | Reasoning and review quality |
 | **Executor** | Edits files, runs checks, and reports what changed | Coding ability, speed, and cost per iteration |
 
 Choose **Set Orchestrator Model**, then **Set Executor Model**. You can use the same model for both roles and set different thinking levels.
@@ -82,18 +82,17 @@ Watch for the **Executor** entry. Expand it to see the activity history and full
 
 ## Example task
 
-For a code change, tell the orchestrator **what should change**, **which files are in scope**, and **how to check the result**. For example, in a project with a date parser:
+Describe the behavior you need and any constraints. You don’t need to identify the files or design the fix. For example:
 
 ```text
-Delegate a fix for parseDate accepting February 30.
-
-Scope: src/date.ts and test/date.test.ts only.
-Behavior: Reject impossible dates. Keep February 29 valid in leap years.
-Verify: Add a regression test, then run npm test.
-Review: Summarize the fix and flag anything the tests did not cover.
+Fix parseDate accepting February 30. Keep February 29 valid in leap
+years and preserve the public API. Add a regression test. Ask me
+before changing how invalid dates are reported.
 ```
 
-The orchestrator can answer questions directly. You don’t need to call `execute_task` yourself.
+The orchestrator should inspect the parser, callers and tests first. If the error behavior is unclear, it should explain the trade-off and ask you rather than letting the executor choose. After the executor reports back, the orchestrator should check the diff and test evidence against both date cases.
+
+Questions and planning requests normally stay with the orchestrator. You don’t need to call `execute_task` yourself.
 
 ## Commands
 
@@ -143,11 +142,17 @@ Your Pi session                         Child Pi process
 
 While active, the orchestrator has three tools: `read`, `bash`, and `execute_task`. Delegated tasks run sequentially. Each starts a fresh `pi --no-session` process that receives the task brief rather than your full chat history.
 
+Each assignment includes the intended outcome and approach, findings from the orchestrator’s investigation, allowed edit paths, acceptance criteria, checks and when to stop. An empty path list requests read-only work. The executor is instructed to report back rather than expand scope, make unresolved design decisions or keep retrying the same failing check.
+
+The extension checks that the brief is populated. It cannot prove the orchestrator read the right files or that an executor’s claims are true. Progress updates are informational: the orchestrator reviews the report when the child returns, not continuously while it runs.
+
 | What you see | What it tells you |
 | --- | --- |
 | **Live progress** | Executor model, thinking level, elapsed time, tool calls, and current activity |
-| **Completion summary** | Success or failure, exit status, final response, and usage or cost when reported |
+| **Executor report** | Assignment outcome, exit status, summary, evidence and usage or cost when reported |
 | **Git report** | Before and after status plus a size-limited unstaged diff when Git is available |
+
+**Success means the executor reported completion with evidence.** The orchestrator still needs to inspect the result. Blocked work, unresolved decisions and failed checks return control for reassessment. If a report is missing or malformed, the result is **unconfirmed**. Inspect partial changes before retrying, including after cancellation.
 
 > **Important: the executor is not sandboxed.** It inherits your environment and works in the same directory, not a separate Git worktree. File limits and verification commands are instructions to the model, not enforced permissions.
 
@@ -177,7 +182,7 @@ npm run check
 npm pack --dry-run
 ```
 
-`npm run check` runs TypeScript and tests the unpacked npm archive with Pi’s loader in a temporary home. The tests check package contents, first-run status, and prevention of recursive delegation without sending model requests.
+`npm run check` runs TypeScript and tests the unpacked npm archive with Pi’s loader in a temporary home. The tests cover package contents, activation, assignment validation, executor reports, long runs, cancellation and recursive delegation. They use a local stand-in for the executor and send no model requests.
 
 <details>
 <summary>Release checklist for maintainers</summary>

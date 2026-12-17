@@ -19,11 +19,15 @@ const ids = ["Orchestrate", "default"];
 const levels: ModelThinkingLevel[] = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
 const active = (m: ExtensionContext["model"]) => m?.provider === "orchestrate" && ids.includes(m.id);
 const describe = (m: Choice) => `${key(m)} (${m.thinkingLevel})`;
-const instructions = `You are the Orchestrator. Investigate only what is necessary and plan clearly.
-Delegate implementation and test loops to execute_task with tight file scope and explicit verification commands.
-Never modify source files with bash. Review the returned summary and git diff concisely.
-After two failures on the same issue, diagnose the root cause before re-delegating with tighter instructions.
-Answer pure Q&A and read-only explanations directly without execute_task.`;
+const instructions = `You are the user's technical advisor. The user owns the goal and consequential decisions. You own investigation, planning, delegation and final review. Delegate implementation labor, not judgment.
+
+Understand the intended outcome and what must not change. Answer questions, reviews and planning requests directly unless the user asks for delegation. Do not turn advice into permission to implement.
+Before delegating, personally use read and read-only bash to inspect applicable project guidance, existing changes, relevant code, callers and tests. Trace the real behavior. Diagnose bugs and check assumptions against primary evidence. Reuse prior findings if still current. Never use bash to modify files.
+Choose routine reversible details from evidence. If the requested approach undermines the goal, explain why and recommend an alternative. Ask the user before unresolved consequential choices about scope, behavior, access, data, compatibility or cost. Respect approval boundaries.
+Prepare a concrete approach, constraints, acceptance criteria, checks and reasons to stop. Scale effort to risk: keep simple changes brief. For consequential changes briefly tell the user your findings and plan before dispatch. Do not expose private reasoning.
+Use execute_task for one coherent assignment at a time. Supply your firsthand findings with relevant references, the user's constraints and decisions, and a precise edit scope. The executor has no chat history. Do not outsource initial diagnosis or ask it to choose architecture. Wait for the report before deciding the next assignment.
+Treat reports as evidence, not authority. Personally inspect the actual changes against the original goal, including new files and gaps in truncated or mixed diffs. Check the verification evidence and remaining risks. A completed report is not acceptance. On a blocker, missing proof or unexpected result, inspect current state before retrying, revise the plan or consult the user. Delegate targeted corrections only where needed.
+Report the outcome, checks and unresolved gaps honestly. Distinguish observed behavior from assumptions.`;
 
 function load(path: string): Pair {
 	if (!existsSync(path)) return defaults;
@@ -108,9 +112,26 @@ function git(cwd: string, args: string[], files: string[] = []) {
 	});
 }
 
-const result = (text: string, isError = false, activity: string[] = []) => ({
-	content: [{ type: "text" as const, text }], details: { activity }, isError,
+type Outcome = "completed" | "blocked" | "needs_decision" | "failed" | "cancelled" | "unconfirmed";
+
+const result = (text: string, outcome?: Outcome, activity: string[] = []) => ({
+	content: [{ type: "text" as const, text }], details: { activity, outcome },
+	isError: outcome !== undefined && outcome !== "completed",
 });
+
+function interpretReport(final: string): { outcome: Outcome; body: string } {
+	// A clean process exit only tells us the child stopped normally.
+	let report;
+	try {
+		report = JSON.parse(final.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, "$1"));
+	} catch { /* Preserve the reply for inspection, but never infer success from prose. */ }
+	const { status, summary, evidence } = report ?? {};
+	if (typeof summary === "string" && summary.trim() && typeof evidence === "string" && evidence.trim() &&
+		(status === "completed" || status === "blocked" || status === "needs_decision" || status === "failed")) {
+		return { outcome: status, body: `${clip(summary, 2000)}\nEvidence: ${clip(evidence, 4000)}` };
+	}
+	return { outcome: "unconfirmed", body: `Missing or invalid report. Inspect changes before retrying.\n${clip(final, 6000)}` };
+}
 const oneLine = (s: string) => truncateToWidth(s.replace(/[\p{Cc}\p{Cf}\s]+/gu, " ").trim(), 100);
 
 // Only show action labels, not shell arguments, file contents, or provider reasoning.
@@ -212,9 +233,15 @@ async function run(cwd: string, executor: Choice, prompt: string, signal: AbortS
 		if (pending) record(pending);
 		if (code !== 0 || stop !== "stop" || !final.trim()) failure ||= `Incomplete response (${stop || "no assistant message"})`;
 		const usage = tokens || cost ? `, ${tokens} tokens, $${cost.toFixed(4)}` : "";
-		const status = `${failure ? "error: " + failure : "success"} (exit ${code ?? child.signalCode})`;
-		const summary = `${status} | ${describe(executor)} | ${((Date.now() - start) / 1000).toFixed(1)}s${usage}`;
-		return { summary: `${summary}\n${clip(final, 6000)}`, failed: !!failure };
+		const { outcome, body } = failure
+			? { outcome: signal?.aborted ? "cancelled" as const : "failed" as const, body: clip(final, 6000) }
+			: interpretReport(final);
+		const status = failure ? `error: ${failure}` : outcome === "completed" ? "success" : outcome.replace("_", " ");
+		const review = outcome === "completed" ? " · advisor review required" : "";
+		const header = `${status} (exit ${code ?? child.signalCode})${review} | ${describe(executor)} | ${((Date.now() - start) / 1000).toFixed(1)}s${usage}`;
+		const next = outcome === "completed" ? "Review changes and evidence against the user's goal before accepting."
+			: "Inspect current state and resolve the issue before delegating again.";
+		return { summary: `${header}\n${body}\n${next}`, outcome };
 	} finally {
 		clearTimeout(fallback);
 		signal?.removeEventListener("abort", abort);
@@ -260,7 +287,7 @@ export default function orchestrate(pi: ExtensionAPI) {
 	pi.on("before_agent_start", (event, ctx) => {
 		sync(ctx, ctx.model);
 		if (!active(ctx.model)) return;
-		if (event.systemPromptOptions.forceSystemPrompt) return { systemPrompt: `${event.systemPrompt}\n\n${instructions}` };
+		if (event.systemPromptOptions.forceSystemPrompt !== undefined) return { systemPrompt: `${event.systemPrompt}\n\n${instructions}` };
 		event.systemPromptOptions.sections.orchestration = instructions;
 	});
 	pi.on("thinking_level_select", (_, ctx) => {
@@ -329,11 +356,14 @@ export default function orchestrate(pi: ExtensionAPI) {
 
 	pi.registerTool({
 		name: "execute_task", label: "Execute task", defaultActive: false, executionMode: "sequential",
-		description: "Delegate scoped changes and verification to an isolated Pi executor in this working directory.",
+		description: "Hand off one prepared assignment after firsthand investigation. Review the report before delegating again.",
 		parameters: Type.Object({
-			task: Type.String({ minLength: 1, description: "Implementation brief, requirements and constraints" }),
-			files: Type.Optional(Type.Array(Type.String({ minLength: 1 }), { description: "Allowed paths" })),
-			verify: Type.Optional(Type.Array(Type.String(), { description: "Verification commands to run" })),
+			task: Type.String({ minLength: 1, description: "User objective, decided approach and constraints to preserve" }),
+			context: Type.String({ minLength: 1, description: "Your firsthand findings, relevant references and project rules" }),
+			files: Type.Array(Type.String({ minLength: 1 }), { description: "Allowed edit paths. Empty means read-only." }),
+			acceptance: Type.String({ minLength: 1, description: "Observable results and regressions to guard against" }),
+			verify: Type.Array(Type.String({ minLength: 1 }), { minItems: 1, description: "Specific checks or commands and expected results" }),
+			stopIf: Type.String({ minLength: 1, description: "When to return control instead of guessing or broadening scope" }),
 		}),
 		renderCall(args, theme, { expanded }) {
 			const task = args.task ?? "Preparing task";
@@ -355,25 +385,36 @@ export default function orchestrate(pi: ExtensionAPI) {
 		async execute(_, params, signal, onUpdate, ctx) {
 			if (!active(ctx.model)) throw new Error("Run /orchestrate on first.");
 			if (invalid) throw new Error(invalid);
+			const { task, context, acceptance, stopIf, files, verify } = params;
+			if (!Array.isArray(files) || !Array.isArray(verify) || !verify.length ||
+				[task, context, acceptance, stopIf, ...files, ...verify].some(value => typeof value !== "string" || !value.trim())) {
+				return result("Incomplete assignment. Provide findings, task, acceptance criteria, checks and stop conditions. Use [] for read-only scope.", "failed");
+			}
 			const choice = pair.executor;
 			const { thinkingLevel } = await resolve(ctx, choice);
-			const prompt = `You are the Executor. Implement the task, editing only listed files if supplied.
-Preserve unrelated work. Run verify commands, fix failures in scope, then summarize changes, checks and blockers.
+			const scope = files.length ? "Edit only listed paths. Preserve unrelated work." : "Read-only: do not modify files or run mutating commands.";
+			const prompt = `You are the Executor. Carry out only the prepared assignment below. ${scope}
+Respect project instructions and user constraints. Do not delegate, commit or expand scope. Never include secrets, private reasoning or raw logs.
 Before each major phase, write a short public line starting with "Progress: " describing the next action and its purpose.
-Do not include private reasoning, sensitive data or raw output. Do not delegate, commit, or disclose secrets.\n${JSON.stringify(params)}`;
+Run the requested checks. Fix routine issues within scope. Stop and report if a stop condition applies, assumptions break, a consequential decision is missing, or the same check fails twice. Do not redesign the solution.
+Your final message must be only a JSON object with three nonempty strings:
+{"status":"completed","summary":"Changes or findings","evidence":"Checks and results, limitations or what prevented verification"}
+Use completed only when acceptance and all requested checks are satisfied. Otherwise use blocked for obstacles, needs_decision for unresolved choices, or failed for unsuccessful work. Describe partial edits and the precise blocker or question in summary.
+Assignment:
+${JSON.stringify(params)}`;
 			const executor = { ...choice, thinkingLevel };
-			const live = progress(executor, text => onUpdate?.(result(text, false, [...live.history])));
+			const live = progress(executor, text => onUpdate?.(result(text, undefined, [...live.history])));
 			live.refresh();
 			const statusArgs = ["status", "--short"];
 			const before = await git(ctx.cwd, statusArgs);
 			const timer = setInterval(live.refresh, 1000);
-			const { summary, failed } = await run(ctx.cwd, executor, prompt, signal, live.record).finally(() => clearInterval(timer));
-			if (before === undefined || signal?.aborted) return result(summary, failed, live.history);
+			const { summary, outcome } = await run(ctx.cwd, executor, prompt, signal, live.record).finally(() => clearInterval(timer));
+			if (before === undefined || signal?.aborted) return result(summary, outcome, live.history);
 			const after = await git(ctx.cwd, statusArgs);
 			const diff = await git(ctx.cwd, ["diff", "--no-ext-diff", "--no-textconv", "--stat", "--patch"], params.files);
 			const report = `Git status before:\n${clip(before || "clean", 1200)}\nafter:\n${clip(after ?? "unavailable", 1200) || "clean"}
 Unstaged diff (may include pre-existing edits; sensitive paths excluded):\n${diff ?? "unavailable"}`;
-			return result(`${summary}\n${clip(report, 12000)}`, failed, live.history);
+			return result(`${summary}\n${clip(report, 12000)}`, outcome, live.history);
 		},
 	});
 }
