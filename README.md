@@ -153,7 +153,7 @@ While active, the orchestrator has three tools: `read`, `bash`, and `execute_tas
 
 - **Review local changes.** The diff can include earlier edits and omit untracked file contents. Check `git status` and `git diff` before committing.
 - **Protect private data.** Executor output and diffs can reach the orchestrator’s provider. Filename filters cannot detect every secret.
-- **Plan for interruptions.** Cancellation or the ten-minute timeout stops the run without rolling back edits. Inspect the working tree before retrying.
+- **Plan for interruptions.** Cancellation stops the run without rolling back edits. Long tasks keep running until the executor finishes or you cancel. Inspect the working tree before retrying.
 - **Account for both models.** Both roles can incur provider charges. The executor’s usage summary is not the total session cost.
 
 ## Troubleshooting

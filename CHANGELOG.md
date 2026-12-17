@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Let `execute_task` run until the executor finishes instead of cancelling the child process after ten minutes. Cancelling the run still stops it.
+
 ## 0.1.2
 
 - Clarify the npm and Pi Gallery description to highlight live progress and Git diff review. No runtime changes.

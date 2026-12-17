@@ -184,7 +184,6 @@ async function run(cwd: string, executor: Choice, prompt: string, signal: AbortS
 		fallback = setTimeout(() => kill("SIGKILL"), 2000);
 	}
 	const abort = () => cancel("Cancelled");
-	const timeout = setTimeout(() => cancel("Timed out after 10 minutes"), 600_000);
 	signal?.addEventListener("abort", abort, { once: true });
 	function record(line: string) {
 		let event: JsonAgentSessionEvent;
@@ -217,7 +216,6 @@ async function run(cwd: string, executor: Choice, prompt: string, signal: AbortS
 		const summary = `${status} | ${describe(executor)} | ${((Date.now() - start) / 1000).toFixed(1)}s${usage}`;
 		return { summary: `${summary}\n${clip(final, 6000)}`, failed: !!failure };
 	} finally {
-		clearTimeout(timeout);
 		clearTimeout(fallback);
 		signal?.removeEventListener("abort", abort);
 	}
