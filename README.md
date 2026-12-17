@@ -140,7 +140,9 @@ Your Pi session                         Child Pi process
              Same working directory and files
 ```
 
-While active, the orchestrator has three tools: `read`, `bash`, and `execute_task`. Delegated tasks run sequentially. Each starts a fresh `pi --no-session` process that receives the task brief rather than your full chat history.
+The orchestrator uses `read`, `bash` and `execute_task`. It keeps `codemode` if it was active when you switched to Orchestrate. Both roles are instructed to prefer Codemode for multi-step work when available. The child uses its own Pi startup settings, so enable Codemode in Pi’s default tools for both roles rather than only passing a flag to the parent. Codemode can reach tools your harness exposes to scripts, including MCP tools. Keep advisor investigations read-only.
+
+Delegated tasks run sequentially. Each starts a fresh `pi --no-session` process that receives the task brief rather than your full chat history.
 
 Each assignment includes the intended outcome and approach, findings from the orchestrator’s investigation, allowed edit paths, acceptance criteria, checks and when to stop. An empty path list requests read-only work. The executor is instructed to report back rather than expand scope, make unresolved design decisions or keep retrying the same failing check.
 

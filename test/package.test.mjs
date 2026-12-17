@@ -117,6 +117,27 @@ test('advisor instructions preserve project guidance and stay local to Orchestra
   assert.deepEqual(tools, ['read', 'edit']);
 });
 
+test('Codemode survives activation and subsequent turns without enabling direct edits', async () => {
+  const original = ['read', 'bash', 'edit', 'write', 'codemode'];
+  let tools = original;
+  const extension = await load(runtime => {
+    runtime.getActiveTools = () => tools;
+    runtime.setActiveTools = names => { tools = names; };
+    runtime.setThinkingLevel = () => {};
+  });
+  const ctx = { ...executorContext(home), ui: {} };
+  const [start] = extension.handlers.get('before_agent_start');
+  for (let turn = 0; turn < 2; turn++) {
+    const sections = {};
+    await start({ systemPromptOptions: { sections } }, ctx);
+    assert.deepEqual(tools, ['read', 'bash', 'codemode', 'execute_task']);
+    assert.match(sections.orchestration, /prefer codemode/i);
+  }
+  const [shutdown] = extension.handlers.get('session_shutdown');
+  await shutdown({}, ctx);
+  assert.deepEqual(tools, original);
+});
+
 const brief = {
   task: 'Fix the parser without changing its public API.',
   context: 'Reviewed parser.ts: invalid dates roll over.',
@@ -155,6 +176,7 @@ test('read-only assignment conveys the prepared brief and requires advisor revie
     status: 'completed', summary: 'Checked dates', evidence: 'Leap day test passed',
   }, assignment);
   assert.match(prompt, /read.only/i);
+  assert.match(prompt, /prefer codemode/i);
   assert.ok(prompt.includes(JSON.stringify(assignment)));
   assert.equal(result.details.outcome, 'completed');
   assert.equal(result.isError, false);
@@ -186,6 +208,19 @@ test('normal process exit does not turn a blocker or missing evidence into succe
     assert.equal(result.isError, true);
     assert.match(replyText(result), /inspect/i);
   }
+});
+
+test('nested calls cannot launch overlapping executors in the same session', async () => {
+  const extension = await load();
+  const tool = extension.tools.get('execute_task').definition;
+  const work = mkdtempSync(join(home, 'overlap-'));
+  process.env.PI_ORCHESTRATE_TEST_DIR = work;
+  writeFileSync(join(work, 'go'), '');
+  const results = await Promise.all(['first', 'second'].map(id =>
+    tool.execute(id, brief, undefined, undefined, executorContext(work))));
+  assert.deepEqual(results.map(r => r.details.outcome).sort(), ['blocked', 'completed']);
+  const next = await tool.execute('next', brief, undefined, undefined, executorContext(work));
+  assert.equal(next.details.outcome, 'completed');
 });
 
 test('execute_task keeps a healthy executor running past ten minutes', async (t) => {

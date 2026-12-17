@@ -19,10 +19,13 @@ const ids = ["Orchestrate", "default"];
 const levels: ModelThinkingLevel[] = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
 const active = (m: ExtensionContext["model"]) => m?.provider === "orchestrate" && ids.includes(m.id);
 const describe = (m: Choice) => `${key(m)} (${m.thinkingLevel})`;
+const codemodeGuidance = "When available, prefer codemode for multi-step work: batch independent calls, chain dependent steps and filter large outputs before returning evidence. Run project checks sequentially. Follow the user's harness rules.";
+
 const instructions = `You are the user's technical advisor. The user owns the goal and consequential decisions. You own investigation, planning, delegation and final review. Delegate implementation labor, not judgment.
 
 Understand the intended outcome and what must not change. Answer questions, reviews and planning requests directly unless the user asks for delegation. Do not turn advice into permission to implement.
-Before delegating, personally use read and read-only bash to inspect applicable project guidance, existing changes, relevant code, callers and tests. Trace the real behavior. Diagnose bugs and check assumptions against primary evidence. Reuse prior findings if still current. Never use bash to modify files.
+Before delegating, personally use read and read-only bash to inspect applicable project guidance, existing changes, relevant code, callers and tests. Trace the real behavior. Diagnose bugs and check assumptions against primary evidence. Reuse prior findings if still current. Never use bash or nested tool calls to modify files during investigation.
+${codemodeGuidance} Do not batch execute_task with other work or run multiple assignments in one script.
 Choose routine reversible details from evidence. If the requested approach undermines the goal, explain why and recommend an alternative. Ask the user before unresolved consequential choices about scope, behavior, access, data, compatibility or cost. Respect approval boundaries.
 Prepare a concrete approach, constraints, acceptance criteria, checks and reasons to stop. Scale effort to risk: keep simple changes brief. For consequential changes briefly tell the user your findings and plan before dispatch. Do not expose private reasoning.
 Use execute_task for one coherent assignment at a time. Supply your firsthand findings with relevant references, the user's constraints and decisions, and a precise edit scope. The executor has no chat history. Do not outsource initial diagnosis or ask it to choose architecture. Wait for the report before deciding the next assignment.
@@ -272,7 +275,9 @@ export default function orchestrate(pi: ExtensionAPI) {
 	function sync(ctx: ExtensionContext, model: ExtensionContext["model"]) {
 		if (active(model)) {
 			previous ??= pi.getActiveTools();
-			pi.setActiveTools(["read", "bash", "execute_task"]);
+			const tools = ["read", "bash"];
+			if (previous.includes("codemode")) tools.push("codemode");
+			pi.setActiveTools([...tools, "execute_task"]);
 			badge(ctx);
 		} else if (previous) {
 			pi.setActiveTools(previous);
@@ -354,6 +359,8 @@ export default function orchestrate(pi: ExtensionAPI) {
 		},
 	});
 
+	// Nested tool calls can overlap even when the model-facing tool is sequential.
+	let executing = false;
 	pi.registerTool({
 		name: "execute_task", label: "Execute task", defaultActive: false, executionMode: "sequential",
 		description: "Hand off one prepared assignment after firsthand investigation. Review the report before delegating again.",
@@ -390,10 +397,14 @@ export default function orchestrate(pi: ExtensionAPI) {
 				[task, context, acceptance, stopIf, ...files, ...verify].some(value => typeof value !== "string" || !value.trim())) {
 				return result("Incomplete assignment. Provide findings, task, acceptance criteria, checks and stop conditions. Use [] for read-only scope.", "failed");
 			}
-			const choice = pair.executor;
-			const { thinkingLevel } = await resolve(ctx, choice);
-			const scope = files.length ? "Edit only listed paths. Preserve unrelated work." : "Read-only: do not modify files or run mutating commands.";
-			const prompt = `You are the Executor. Carry out only the prepared assignment below. ${scope}
+			if (executing) return result("An executor is already running. Review its report before delegating again.", "blocked");
+			executing = true;
+			try {
+				const choice = pair.executor;
+				const { thinkingLevel } = await resolve(ctx, choice);
+				const scope = files.length ? "Edit only listed paths. Preserve unrelated work." : "Read-only: do not modify files or run mutating commands.";
+				const prompt = `You are the Executor. Carry out only the prepared assignment below. ${scope}
+${codemodeGuidance}
 Respect project instructions and user constraints. Do not delegate, commit or expand scope. Never include secrets, private reasoning or raw logs.
 Before each major phase, write a short public line starting with "Progress: " describing the next action and its purpose.
 Run the requested checks. Fix routine issues within scope. Stop and report if a stop condition applies, assumptions break, a consequential decision is missing, or the same check fails twice. Do not redesign the solution.
@@ -402,19 +413,22 @@ Your final message must be only a JSON object with three nonempty strings:
 Use completed only when acceptance and all requested checks are satisfied. Otherwise use blocked for obstacles, needs_decision for unresolved choices, or failed for unsuccessful work. Describe partial edits and the precise blocker or question in summary.
 Assignment:
 ${JSON.stringify(params)}`;
-			const executor = { ...choice, thinkingLevel };
-			const live = progress(executor, text => onUpdate?.(result(text, undefined, [...live.history])));
-			live.refresh();
-			const statusArgs = ["status", "--short"];
-			const before = await git(ctx.cwd, statusArgs);
-			const timer = setInterval(live.refresh, 1000);
-			const { summary, outcome } = await run(ctx.cwd, executor, prompt, signal, live.record).finally(() => clearInterval(timer));
-			if (before === undefined || signal?.aborted) return result(summary, outcome, live.history);
-			const after = await git(ctx.cwd, statusArgs);
-			const diff = await git(ctx.cwd, ["diff", "--no-ext-diff", "--no-textconv", "--stat", "--patch"], params.files);
-			const report = `Git status before:\n${clip(before || "clean", 1200)}\nafter:\n${clip(after ?? "unavailable", 1200) || "clean"}
+				const executor = { ...choice, thinkingLevel };
+				const live = progress(executor, text => onUpdate?.(result(text, undefined, [...live.history])));
+				live.refresh();
+				const statusArgs = ["status", "--short"];
+				const before = await git(ctx.cwd, statusArgs);
+				const timer = setInterval(live.refresh, 1000);
+				const { summary, outcome } = await run(ctx.cwd, executor, prompt, signal, live.record).finally(() => clearInterval(timer));
+				if (before === undefined || signal?.aborted) return result(summary, outcome, live.history);
+				const after = await git(ctx.cwd, statusArgs);
+				const diff = await git(ctx.cwd, ["diff", "--no-ext-diff", "--no-textconv", "--stat", "--patch"], params.files);
+				const report = `Git status before:\n${clip(before || "clean", 1200)}\nafter:\n${clip(after ?? "unavailable", 1200) || "clean"}
 Unstaged diff (may include pre-existing edits; sensitive paths excluded):\n${diff ?? "unavailable"}`;
-			return result(`${summary}\n${clip(report, 12000)}`, outcome, live.history);
+				return result(`${summary}\n${clip(report, 12000)}`, outcome, live.history);
+			} finally {
+				executing = false;
+			}
 		},
 	});
 }

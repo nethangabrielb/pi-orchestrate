@@ -2,6 +2,8 @@
 
 ## 0.2.0
 
+- Preserve Codemode when already enabled, encourage it for multi-step work in both roles and block overlapping executor calls within a session.
+
 - Give the orchestrator responsibility for firsthand investigation, clarifying consequential choices with the user, preparing assignments and reviewing the actual result.
 - Require a prepared `execute_task` brief. Custom callers must now provide `task`, `context`, `files`, `acceptance`, `verify` and `stopIf`. An empty file list requests read-only work.
 - Distinguish completed, blocked, needs-decision, failed, cancelled and unconfirmed outcomes. A clean process exit alone no longer counts as a successful assignment.
