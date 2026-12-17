@@ -15,9 +15,8 @@ pi install npm:@nethangabrielb/pi-orchestrate
 
 [Quick start](#quick-start) · [Example task](#example-task) · [Commands](#commands) · [How it works](#how-it-works) · [Troubleshooting](#troubleshooting)
 
-![Illustrated terminal walkthrough: configure two models, activate Orchestrate, delegate a date validation fix, run tests, and review the result.](https://raw.githubusercontent.com/nethangabrielb/pi-orchestrate/main/assets/walkthrough.gif)
+https://github.com/user-attachments/assets/13efcf06-3691-4f53-819e-fa0dd17de373
 
-*Illustrated example with fictional models and test results. [Read the task brief](#example-task) or [view a still image](https://raw.githubusercontent.com/nethangabrielb/pi-orchestrate/main/assets/preview.png).*
 
 ## Quick start
 
